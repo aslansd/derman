@@ -42,19 +42,19 @@ derman/
 
 ### 2.1 Preprocessing & Mean Global Baseline (`src/derman/preprocessing.py`)
 
-Given single-cell counts $C \in \mathbb{R}_{\ge 0}^{M \times G}$ for $M$ cells and $G$ genes (optionally filtered to human protein-coding HGNC symbols), `pseudobulk_and_log1p()` aggregates counts across the cell cluster, library-normalizes to $10^4$, and applies $\log(1+x)$:
+Given single-cell counts $C \in \mathbb{R}_{\ge 0}^{M \times G}$ for $M$ cells and $G$ genes (optionally filtered to human protein-coding HGNC symbols), `pseudobulk_and_log1p()` aggregates counts across the cell cluster, library-normalizes to $10^4$, and applies $\log(1 + x)$:
 
 $$
-x_g = \ln\!\left(1 + 10^4 \cdot \frac{\sum_{m=1}^{M} C_{m,g}}{\sum_{m=1}^{M}\sum_{g'=1}^{G} C_{m,g'}}\right)
+x_g = \ln\left(1 + 10^4 \cdot \frac{\sum_{m=1}^{M} C_{m,g}}{\sum_{m=1}^{M}\sum_{g'=1}^{G} C_{m,g'}}\right)
 $$
 
 When a dataset-specific `mean_delta_global.json` vector $\bar{\delta} \in \mathbb{R}^G$ is supplied, the expected global baseline profile follows CellGemma's non-negativity rule:
 
 $$
-x^{\text{mg}}_g = \max\bigl(0,\; x_g + \bar{\delta}_g\bigr)
+x_g^{\text{mg}} = \max\left(0, x_g + \bar{\delta}_g\right)
 $$
 
-Both `Source:` and `Mean Global prediction:` rank positively expressed genes descending by value (deterministic alphabetical tie-break) up to the top $1{,}000$ genes.
+Both `Source:` and `Mean Global prediction:` rank positively expressed genes descending by value (deterministic alphabetical tie-break) up to the top 1,000 genes.
 
 ### 2.2 Strict Non-Conversational Prompt Compiler (`src/derman/template.py`)
 
@@ -73,7 +73,7 @@ All five backends share the `CellGemmaBackend.generate(compiled, perturbation, t
 
 | Backend | Transport / Runtime | Key Engineering Detail |
 | :--- | :--- | :--- |
-| `DeterministicMockCellGemma` | In-process NumPy | Context-dependent pharmacology (selective MEK vs. pan-toxic HDAC vs. `IFNG` vs. `DMSO` null + state-dependent Step-2 adaptation) with seeded $T$-scaled rank jitter. |
+| `DeterministicMockCellGemma` | In-process NumPy | Context-dependent pharmacology (selective MEK vs. pan-toxic HDAC vs. `IFNG` vs. `DMSO` null + state-dependent Step-2 adaptation) with seeded temperature-scaled rank jitter. |
 | `OllamaCellGemmaBackend` | Loopback HTTP (`/api/generate`) | Sends `"raw": true`, `num_ctx=8192`, `temperature=0.7`, `top_k=64`, `top_p=0.95`, and Gemma 4 stop sequences to preserve `USER_DEFINED` gene tokenization on `hf.co/galinilin/cellgemma-e4b-GGUF:Q6_K`. |
 | `LlamaServerCellGemmaBackend` | Loopback HTTP (`/completion`) | Zero-compile GGUF runner enforcing Google's exact sampler order (`["temperature", "top_k", "top_p"]`, $T=0.7$, $k=64$, $p=0.95$, `min_p=0.0`, `cache_prompt=True`). |
 | `LlamaCppCellGemmaBackend` | In-process `llama-cpp-python` | Direct Metal GPU offload (`n_gpu_layers=-1`). |
@@ -83,63 +83,92 @@ All five backends share the `CellGemmaBackend.generate(compiled, perturbation, t
 
 `ExpressionDecoder` runs strictly in NumPy + `safetensors` (zero resident PyTorch RAM) in two modes:
 
-1. **`safetensors_mlp` (`ExpressionDecoder.from_directory()`):** Loads official `decoders/<dataset>/` folders (`config.json`, `model.safetensors`, `mean_delta_global.json`), hashes `model.safetensors` for `daftar` input tracking, and evaluates the MLP forward pass while preserving sign agreement with the Stage 1 `+GENE` / `-GENE` token.
-2. **`analytic_rank_decay` (`ExpressionDecoder.analytic()`):** Fallback calibrated decay for custom cohorts without a dataset-specific MLP:
+#### Mode 1: `safetensors_mlp` (`ExpressionDecoder.from_directory()`)
 
-   $$
-   \Delta^{\text{res}}_g = s_g \, \alpha \, \exp\!\left(-\frac{r_g - 1}{\tau}\right), \qquad \hat{x}_g = \max\bigl(0,\; x^{\text{mg}}_g + \Delta^{\text{res}}_g\bigr)
-   $$
+Loads official `decoders/<dataset>/` folders (`config.json`, `model.safetensors`, `mean_delta_global.json`), hashes `model.safetensors` for `daftar` input tracking, and evaluates the MLP forward pass while preserving sign agreement with the Stage 1 `+GENE` / `-GENE` token.
 
-   with $s_g \in \{+1, -1\}$, 1-based residual rank $r_g$, default $\alpha = 1.45$, $\tau = 28.0$. Continuous shifts are reported on both $\log(1+x)$ scale and linear-count $\log_2$ fold change:
+#### Mode 2: `analytic_rank_decay` (`ExpressionDecoder.analytic()`)
 
-   $$
-   \text{LFC}_g = \log_2\!\left(\frac{\exp(\hat{x}_g) - 1 + 0.1}{\exp(x_g) - 1 + 0.1}\right)
-   $$
+Fallback calibrated decay for custom cohorts without a dataset-specific MLP:
+
+$$
+\Delta_g^{\text{res}} = s_g \alpha \exp\left(-\frac{r_g - 1}{\tau}\right), \qquad \hat{x}_g = \max\left(0, x_g^{\text{mg}} + \Delta_g^{\text{res}}\right)
+$$
+
+with sign $s_g \in \lbrace +1, -1 \rbrace$, 1-based residual rank $r_g$, default $\alpha = 1.45$, and $\tau = 28.0$. Continuous shifts are reported on both $\log(1 + x)$ scale and linear-count $\log_2$ fold change:
+
+$$
+\text{LFC}_g = \log_2\left(\frac{\exp(\hat{x}_g) - 1 + 0.1}{\exp(x_g) - 1 + 0.1}\right)
+$$
 
 ## 3. Therapeutic-Window Screener (Step 2)
 
 `src/derman/anndata_io.py` lazy-imports `anndata` to inspect `.h5ad` cohorts (`inspect_h5ad_groups`) and pseudobulk any `obs[cell_type_col]` group (`load_cell_profile_from_h5ad`), alongside `.csv`, `.json`, and `.jsonl` compound library loaders.
 
-`TherapeuticWindowScreener` (`src/derman/screener.py`) evaluates every candidate across $R$ Monte Carlo replicates ($T = 0.7$, seeds $s_0, \dots, s_0 + R - 1$) on paired **Target ($T$)** and **Healthy Bystander ($B$)** profiles under a `TherapeuticObjective` $(\mathcal{G}_{\text{up}}^T, \mathcal{G}_{\text{down}}^T, \mathcal{G}_{\text{avoid-up}}^B, \mathcal{G}_{\text{avoid-down}}^B, w_{\text{tox}})$:
+`TherapeuticWindowScreener` (`src/derman/screener.py`) evaluates every candidate across $R$ Monte Carlo replicates ($T = 0.7$, seeds $s_0, \dots, s_0 + R - 1$) on paired **Target ($T$)** and **Healthy Bystander ($B$)** profiles under a `TherapeuticObjective` specifying upregulated target genes $\mathcal{G}_{\text{up}}^{T}$, downregulated target genes $\mathcal{G}_{\text{down}}^{T}$, bystander avoid-up genes $\mathcal{G}_{\text{avoid-up}}^{B}$, bystander avoid-down genes $\mathcal{G}_{\text{avoid-down}}^{B}$, and toxicity penalty weight $w_{\text{tox}}$:
 
 $$
-\text{Eff}_T = \frac{1}{\lvert \mathcal{G}_{\text{up}}^T \rvert + \lvert \mathcal{G}_{\text{down}}^T \rvert} \left(\sum_{g \in \mathcal{G}_{\text{up}}^T} \text{LFC}_g^T - \sum_{g \in \mathcal{G}_{\text{down}}^T} \text{LFC}_g^T\right)
-$$
-
-$$
-\text{Tox}_B = \frac{1}{\lvert \mathcal{G}_{\text{avoid-up}}^B \rvert + \lvert \mathcal{G}_{\text{avoid-down}}^B \rvert} \left(\sum_{g \in \mathcal{G}_{\text{avoid-up}}^B} \max(0, \text{LFC}_g^B) + \sum_{g \in \mathcal{G}_{\text{avoid-down}}^B} \max(0, -\text{LFC}_g^B)\right)
+\text{Eff}_T = \frac{1}{\lvert \mathcal{G}_{\text{up}}^{T} \rvert + \lvert \mathcal{G}_{\text{down}}^{T} \rvert} \left(\sum_{g \in \mathcal{G}_{\text{up}}^{T}} \text{LFC}_g^{T} - \sum_{g \in \mathcal{G}_{\text{down}}^{T}} \text{LFC}_g^{T}\right)
 $$
 
 $$
-\text{TWI} = \overline{\text{Eff}}_T - w_{\text{tox}} \, \overline{\text{Tox}}_B
+\text{Tox}_B = \frac{1}{\lvert \mathcal{G}_{\text{avoid-up}}^{B} \rvert + \lvert \mathcal{G}_{\text{avoid-down}}^{B} \rvert} \left(\sum_{g \in \mathcal{G}_{\text{avoid-up}}^{B}} \max(0, \text{LFC}_g^{B}) + \sum_{g \in \mathcal{G}_{\text{avoid-down}}^{B}} \max(0, -\text{LFC}_g^{B})\right)
 $$
 
-* **Monte Carlo Rank Stability:** Mean pairwise signed top-$K$ ($K=20$) Jaccard similarity across replicates, paired with per-gene LFC mean, standard deviation, and directional sign consistency.
-* **Pareto Frontier:** Non-dominated candidates under simultaneous $(\max \overline{\text{Eff}}_T,\; \min \overline{\text{Tox}}_B)$, exported as JSON + Markdown under `derman_workspace/screens/`.
+$$
+\text{TWI} = \overline{\text{Eff}}_T - w_{\text{tox}} \cdot \overline{\text{Tox}}_B
+$$
+
+* **Monte Carlo Rank Stability:** Mean pairwise signed top-$K$ ($K = 20$) Jaccard similarity across replicates, paired with per-gene LFC mean, standard deviation, and directional sign consistency.
+* **Pareto Frontier:** Non-dominated candidates under simultaneous maximization of $\overline{\text{Eff}}_T$ and minimization of $\overline{\text{Tox}}_B$, exported as JSON + Markdown under `derman_workspace/screens/`.
 
 ## 4. 4-Axis Falsification & Calibration Suite (Step 3)
 
-`CalibrationAuditor` (`src/derman/auditor.py`) and `src/derman/regulons.py` stress-test a baseline perturbation prediction $P_0$ across four orthogonal axes, using a combined similarity metric $S(P_a, P_b) = 0.5 \, J_{\text{signed},K}(P_a, P_b) + 0.5 \, \max(0, \cos(\text{LFC}_a, \text{LFC}_b))$:
+`CalibrationAuditor` (`src/derman/auditor.py`) and `src/derman/regulons.py` stress-test a baseline perturbation prediction $P_0$ across four orthogonal axes, using a combined similarity metric between any two predictions $P_a$ and $P_b$:
 
-1. **Axis 1 — Mean-Shift Gain & DMSO Vehicle Contrast:** Computes the non-trivial residual fraction $f_{\text{res}} = \lVert \Delta^{\text{res}} \rVert_2 / (\lVert \Delta^{\text{res}} \rVert_2 + \lVert x^{\text{mg}} - x \rVert_2)$ and runs a matched `DMSO (0.1%)` (`CS(=O)C`) vehicle control $P_{\text{veh}}$ on the same cell:
+$$
+S(P_a, P_b) = 0.5 \cdot J_{\text{signed}, K}(P_a, P_b) + 0.5 \cdot \max\left(0, \cos(\text{LFC}_a, \text{LFC}_b)\right)
+$$
 
-   $$
-   \text{Score}_1 = \tanh\!\left(\frac{\lVert \Delta^{\text{res}} \rVert_2}{1.5}\right) \cdot \Bigl(0.45 \, f_{\text{res}} + 0.55 \, \bigl(1 - J_{\text{signed},K}(P_0, P_{\text{veh}})\bigr)\Bigr)
-   $$
+#### Axis 1 — Mean-Shift Gain & DMSO Vehicle Contrast
 
-2. **Axis 2 — SMILES-vs-Name Shortcut Ablation:** For small molecules with SMILES, re-runs $P_{\text{SMILES}}$ (drug name blinded to `Compound_1`) and $P_{\text{name}}$ (SMILES stripped). Defines the shortcut risk index $R_{\text{shortcut}} = \max(0, S(P_0, P_{\text{name}}) - S(P_0, P_{\text{SMILES}}))$ (`HIGH` if $R_{\text{shortcut}} \ge 0.45$ or $S(P_0, P_{\text{SMILES}}) < 0.25$) and scores:
+Computes the non-trivial residual fraction $f_{\text{res}}$ and runs a matched `DMSO (0.1%)` (`CS(=O)C`) vehicle control $P_{\text{veh}}$ on the same cell:
 
-   $$
-   \text{Score}_2 = \text{clip}_{[0,1]}\!\Bigl(S(P_0, P_{\text{SMILES}}) \cdot \bigl(1 - 0.5 \, R_{\text{shortcut}}\bigr)\Bigr)
-   $$
+$$
+f_{\text{res}} = \frac{\lVert \Delta^{\text{res}} \rVert_2}{\lVert \Delta^{\text{res}} \rVert_2 + \lVert x^{\text{mg}} - x \rVert_2}
+$$
 
-3. **Axis 3 — Single-Cell Dropout & Near-Tie Rank Jitter:** Simulates technical dropout (default $15\%$ of non-housekeeping expressed genes zeroed across $N_{\text{drop}}$ seeds) and Gaussian `log1p` noise ($\sigma = 0.05$) perturbing near-tied ranks in `Source:`:
+$$
+\text{Score}_1 = \tanh\left(\frac{\lVert \Delta^{\text{res}} \rVert_2}{1.5}\right) \cdot \left(0.45 f_{\text{res}} + 0.55 \left(1 - J_{\text{signed}, K}(P_0, P_{\text{veh}})\right)\right)
+$$
 
-   $$
-   \text{Score}_3 = 0.6 \, \overline{S}_{\text{dropout}} + 0.4 \, S_{\text{jitter}}
-   $$
+#### Axis 2 — SMILES-vs-Name Shortcut Ablation
 
-4. **Axis 4 — TF-Regulon Biological Consistency (`src/derman/regulons.py`):** Evaluates predictions against a curated $31$-edge CollecTRI/DoRothEA-aligned human TF $\to$ target sign graph (`MITF`/`TFEB`, `MYC`, `STAT1`/`IRF1`, `TP53`, `ATF4`, `NFE2L2`, `PAX8`) or any custom CSV/JSON regulon table (`--regulons-file`). Combines direct edge concordance ($0.65$ weight, checking $\text{sign}(\text{LFC}_{\text{TF}} \cdot \text{LFC}_{\text{target}}) = e_{\text{sign}}$ when both exceed $0.15$) with multi-target module directional coherence ($0.35$ weight; neutral $0.5$ prior when no regulon genes are active).
+For small molecules with SMILES, re-runs $P_{\text{SMILES}}$ (drug name blinded to `Compound_1`) and $P_{\text{name}}$ (SMILES stripped). Defines the shortcut risk index (`HIGH` if $R_{\text{shortcut}} \ge 0.45$ or $S(P_0, P_{\text{SMILES}}) < 0.25$) and scores:
+
+$$
+R_{\text{shortcut}} = \max\left(0, S(P_0, P_{\text{name}}) - S(P_0, P_{\text{SMILES}})\right)
+$$
+
+$$
+\text{Score}_2 = \operatorname{clip}_{[0, 1]}\left(S(P_0, P_{\text{SMILES}}) \cdot \left(1 - 0.5 R_{\text{shortcut}}\right)\right)
+$$
+
+#### Axis 3 — Single-Cell Dropout & Near-Tie Rank Jitter
+
+Simulates technical dropout (default 15% of non-housekeeping expressed genes zeroed across $N_{\text{drop}}$ seeds) and Gaussian `log1p` noise ($\sigma = 0.05$) perturbing near-tied ranks in `Source:`:
+
+$$
+\text{Score}_3 = 0.6 \overline{S}_{\text{dropout}} + 0.4 S_{\text{jitter}}
+$$
+
+#### Axis 4 — TF-Regulon Biological Consistency (`src/derman/regulons.py`)
+
+Evaluates predictions against a curated 31-edge CollecTRI/DoRothEA-aligned human TF $\to$ target sign graph (`MITF`/`TFEB`, `MYC`, `STAT1`/`IRF1`, `TP53`, `ATF4`, `NFE2L2`, `PAX8`) or any custom CSV/JSON regulon table (`--regulons-file`). Combines direct edge concordance (0.65 weight) with multi-target module directional coherence (0.35 weight; neutral 0.5 prior when no regulon genes are active). An active edge with both $\lvert \text{LFC}_{\text{TF}} \rvert \ge 0.15$ and $\lvert \text{LFC}_{\text{target}} \rvert \ge 0.15$ is concordant when:
+
+$$
+\operatorname{sign}\left(\text{LFC}_{\text{TF}} \cdot \text{LFC}_{\text{target}}\right) = e_{\text{sign}}
+$$
 
 The composite calibration score averages all active axes and assigns a verdict (`HIGH_CONFIDENCE`, `MODERATE_VERIFY`, `LOW_CONFIDENCE_FLAGGED`) alongside explicit falsification warnings.
 
@@ -148,20 +177,34 @@ The composite calibration score averages all active axes and assigns a verdict (
 `ClosedLoopSequencer` (`src/derman/sequencer.py`) treats Stage 1 + Stage 2 as an autoregressive dynamical system over cellular expression states:
 
 $$
-s_0 \xrightarrow{\;A\;} s_1 = \text{ReRank}\bigl(\text{Decode}(s_0, A)\bigr) \xrightarrow{\;B\;} s_2 = \text{Decode}(s_1, B)
+s_0 \xrightarrow{A} s_1 = \operatorname{ReRank}\left(\operatorname{Decode}(s_0, A)\right) \xrightarrow{B} s_2 = \operatorname{Decode}(s_1, B)
 $$
 
 with a mirrored trajectory on the healthy bystander ($b_0 \xrightarrow{A} b_1 \xrightarrow{B} b_2$). Cumulative $\log_2$ fold changes are computed directly from baseline $s_0$ to final state $s_2$ (and $b_0$ to $b_2$).
 
-* **Priming Synergy Gain & Order Asymmetry:**
+#### Priming Synergy Gain & Order Asymmetry
 
-  $$
-  \text{Synergy}(A \to B) = \text{Eff}_{A \to B} - \max\bigl(\text{Eff}_A,\; \text{Eff}_B\bigr), \qquad \text{Asym}(A \to B) = \text{TWI}_{A \to B} - \text{TWI}_{B \to A}
-  $$
+$$
+\text{Synergy}(A \to B) = \text{Eff}_{A \to B} - \max\left(\text{Eff}_A, \text{Eff}_B\right), \qquad \text{Asym}(A \to B) = \text{TWI}_{A \to B} - \text{TWI}_{B \to A}
+$$
 
-* **Compensatory Escape & Degeneracy Tracking:** Monitors $7$ resistance/escape markers (`CD274` immune checkpoint, `ABCB1` drug efflux, `BCL2` anti-apoptotic survival, `DDIT3`/`ATF4` ER-stress UPR, `VIM` EMT plasticity, `VEGFA` angiogenesis) across Step 1 and Step 2 ($\tau_{\text{esc}} = 0.75\;\log_2\text{FC}$), classifying hits as `TRIGGERED_STEP1_CLOSED`, `TRIGGERED_STEP1_PERSISTS`, or `EMERGED_STEP2`.
-* **Autoregressive Extrapolation Drift Guardrails:** Computes step-wise and cumulative $L_2$ expression shift ($\lVert s_2 - s_0 \rVert_2 / \lVert s_0 \rVert_2$) plus the count of newly induced zero-baseline genes entering $s_1$ (`HIGH` risk when relative cumulative shift $> 0.65$ or $> 30$ newly induced genes; `MODERATE` when $> 0.35$ or $> 10$; otherwise `LOW`).
-* **Two Execution Modes:** `simulate_pair()` evaluates $A \to B$ and optional reverse $B \to A$ ($4$–$8$ forward passes), while `plan()` screens all Step-1 primers, selects the top `beam_width` primers by Step-1 $\text{TWI}$, expands all Step-2 follow-ups, computes the cumulative Pareto frontier, and persists JSON + Markdown plans.
+#### Compensatory Escape & Degeneracy Tracking
+
+Monitors 7 resistance/escape markers (`CD274` immune checkpoint, `ABCB1` drug efflux, `BCL2` anti-apoptotic survival, `DDIT3`/`ATF4` ER-stress UPR, `VIM` EMT plasticity, `VEGFA` angiogenesis) across Step 1 and Step 2 (threshold $\tau_{\text{esc}} = 0.75$ in $\log_2\text{FC}$), classifying hits as `TRIGGERED_STEP1_CLOSED`, `TRIGGERED_STEP1_PERSISTS`, or `EMERGED_STEP2`.
+
+#### Autoregressive Extrapolation Drift Guardrails
+
+Computes step-wise and cumulative relative $L_2$ expression shift plus the count of newly induced zero-baseline genes entering $s_1$:
+
+$$
+\delta_{\text{rel}} = \frac{\lVert s_2 - s_0 \rVert_2}{\lVert s_0 \rVert_2}
+$$
+
+Flags `HIGH` risk when $\delta_{\text{rel}} > 0.65$ or more than 30 newly induced genes appear, `MODERATE` when $\delta_{\text{rel}} > 0.35$ or more than 10 newly induced genes appear, and `LOW` otherwise.
+
+#### Two Execution Modes
+
+`simulate_pair()` evaluates $A \to B$ and optional reverse $B \to A$ (4–8 forward passes), while `plan()` screens all Step-1 primers, selects the top `beam_width` primers by Step-1 $\text{TWI}$, expands all Step-2 follow-ups, computes the cumulative Pareto frontier, and persists JSON + Markdown plans.
 
 ## 6. Natural-Language Lab Router, Zero-CDN FastAPI Workstation UI & Packaging (Step 5)
 
