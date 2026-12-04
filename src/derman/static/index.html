@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>derman — On-Device Virtual-Cell Perturbation &amp; Selectivity Workstation</title>
+  <style>
+    :root {
+      --bg: #0b1017;
+      --panel: #121924;
+      --panel-2: #172130;
+      --border: #243247;
+      --text: #e6eef9;
+      --muted: #8ea1bc;
+      --accent: #38bdf8;
+      --green: #34d399;
+      --red: #f87171;
+      --amber: #fbbf24;
+      --purple: #a78bfa;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 22px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 20px;
+      letter-spacing: 0.03em;
+      color: var(--accent);
+    }
+    .brand span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .pill strong { color: var(--text); }
+    main {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 18px 22px 48px;
+    }
+    .ask-bar {
+      background: linear-gradient(180deg, #131c29, #101722);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+    .ask-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .ask-row input[type="text"] {
+      flex: 1 1 360px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .chip {
+      background: var(--panel-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .chip:hover { color: var(--text); border-color: var(--accent); }
+    .router-note {
+      margin-top: 10px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      font-size: 12px;
+      display: none;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .tab {
+      padding: 9px 15px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-bottom: none;
+      border-radius: 8px 8px 0 0;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .tab.active {
+      background: var(--panel);
+      border-color: var(--border);
+      color: var(--accent);
+    }
+    .view { display: none; }
+    .view.active { display: block; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 920px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 15px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin: 8px 0 4px;
+    }
+    input, select, textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 9px;
+      font-size: 13px;
+      font-family: var(--sans);
+    }
+    .inline-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    button.primary {
+      background: var(--accent);
+      color: #06131d;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 15px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button.primary:disabled { opacity: 0.5; cursor: wait; }
+    .btn-block { width: 100%; margin-top: 12px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-top: 10px;
+    }
+    th, td {
+      padding: 8px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+    td.num, th.num { text-align: right; font-family: var(--mono); }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-family: var(--mono);
+      font-weight: 600;
+    }
+    .b-green { background: rgba(52, 211, 153, 0.16); color: var(--green); }
+    .b-amber { background: rgba(251, 191, 36, 0.16); color: var(--amber); }
+    .b-red { background: rgba(248, 113, 113, 0.16); color: var(--red); }
+    .b-blue { background: rgba(56, 189, 248, 0.16); color: var(--accent); }
+    .gauges {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .gauge {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px;
+    }
+    .gauge .val { font-size: 22px; font-weight: 700; font-family: var(--mono); }
+    .gauge .lbl { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .bar-bg {
+      height: 6px;
+      background: var(--bg);
+      border-radius: 99px;
+      overflow: hidden;
+      margin: 6px 0;
+    }
+    .bar-fill { height: 100%; border-radius: 99px; }
+    .warn-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(251, 191, 36, 0.08);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      font-size: 12px;
+      color: var(--amber);
+    }
+    .svg-wrap {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      overflow-x: auto;
+    }
+    .mono { font-family: var(--mono); font-size: 12px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .spark-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .spark-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+    }
+    footer {
+      margin-top: 26px;
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>derman</h1>
+      <span>On-Device Virtual-Cell Perturbation, Selectivity &amp; Calibration Workstation</span>
+    </div>
+    <div class="pills">
+      <div class="pill">Backend: <strong id="hdr-backend">loading...</strong></div>
+      <div class="pill">Decoder: <strong id="hdr-decoder">...</strong></div>
+      <div class="pill">Artifacts: <strong id="hdr-artifacts">0</strong></div>
+    </div>
+  </header>
+
+  <main>
+    <section class="ask-bar">
+      <div class="ask-row">
+        <input id="ask-input" type="text" placeholder="Ask in plain language (e.g. 'Audit Panobinostat for SMILES shortcut risk' or 'Simulate Trametinib followed by IFNG')..." />
+        <label style="margin:0; display:flex; align-items:center; gap:6px; white-space:nowrap;">
+          <input id="ask-ollama" type="checkbox" style="width:auto;" /> FunctionGemma/Ollama Router
+        </label>
+        <button id="ask-btn" class="primary">Ask derman</button>
+      </div>
+      <div class="chips">
+        <button class="chip" data-q="Screen library for GPNMB and HLA-A therapeutic window with 3 replicates">Screen Therapeutic Window</button>
+        <button class="chip" data-q="Audit Panobinostat for SMILES shortcut memorization and 15% dropout">Audit Panobinostat Shortcut</button>
+        <button class="chip" data-q="Audit Trametinib on thyroid tumor cells">Audit Trametinib</button>
+        <button class="chip" data-q="Simulate Trametinib followed by IFNG and check reverse order">Simulate Trametinib -&gt; IFNG</button>
+        <button class="chip" data-q="Plan 2-step sequential regimens with beam width 3">Plan 2-Step Beam Regimens</button>
+      </div>
+      <div id="router-note" class="router-note"></div>
+    </section>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="screen">1. Therapeutic Window</button>
+      <button class="tab" data-tab="audit">2. Falsification Audit</button>
+      <button class="tab" data-tab="sequence">3. 2-Step Sequencer</button>
+      <button class="tab" data-tab="predict">4. Single Perturbation</button>
+      <button class="tab" data-tab="history">5. Workspace &amp; daftar</button>
+    </nav>
+
+    <!-- TAB 1: SCREEN -->
+    <section id="view-screen" class="view active">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Paired Screen Config</h2>
+          <label>Target Cell Preset</label>
+          <select id="sc-target"></select>
+          <label>Healthy Bystander Preset</label>
+          <select id="sc-bystander"></select>
+          <label>Target Upregulate Genes</label>
+          <input id="sc-up" value="GPNMB, HLA-A, B2M" />
+          <label>Target Downregulate Genes</label>
+          <input id="sc-down" value="MYC, MKI67" />
+          <label>Bystander Guardrails (Avoid UP)</label>
+          <input id="sc-bup" value="GPNMB, DDIT3, ATF4, HMOX1" />
+          <label>Bystander Guardrails (Avoid DOWN)</label>
+          <input id="sc-bdown" value="MYH7, TNNT2, BCL2" />
+          <div class="inline-2">
+            <div><label>Replicates</label><input id="sc-reps" type="number" value="3" min="1" max="10" /></div>
+            <div><label>Penalty &lambda;</label><input id="sc-lam" type="number" value="1.0" step="0.1" min="0" /></div>
+          </div>
+          <div class="inline-2">
+            <div><label>Temperature</label><input id="sc-temp" type="number" value="0.7" step="0.1" min="0" max="2" /></div>
+            <div><label>Max Tokens</label><input id="sc-toks" type="number" value="384" min="32" max="8192" /></div>
+          </div>
+          <button id="sc-run" class="primary btn-block">Run Paired Selectivity Screen</button>
+        </div>
+        <div class="card">
+          <h2>Pareto Frontier &amp; Therapeutic Window Ranking</h2>
+          <div id="sc-meta" class="muted">Run a screen to inspect paired target efficacy vs. healthy bystander shift.</div>
+          <div id="sc-plot" class="svg-wrap" style="margin-top:10px;"></div>
+          <div id="sc-table"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: AUDIT -->
+    <section id="view-audit" class="view">
+      <div class="grid-2">
+        <div class="card">
+          <h2>4-Axis Audit Config</h2>
+          <label>Library Preset</label>
+          <select id="au-lib"></select>
+          <label>Drug Name</label>
+          <input id="au-drug" value="Trametinib" />
+          <label>Canonical SMILES</label>
+          <input id="au-smiles" value="CC1=C2C(=C(N(C1=O)C)NC3=C(C=C(C=C3)I)F)C(=O)N(C(=O)N2C4=CC(=CC=C4)NC(=O)C)C5CC5" />
+          <label>Cell Preset</label>
+          <select id="au-cell"></select>
+          <div class="inline-2">
+            <div><label>Dropout Rate</label><input id="au-drop" type="number" value="0.15" step="0.05" min="0.05" max="0.5" /></div>
+            <div><label>Dropout Probes</label><input id="au-probes" type="number" value="2" min="1" max="5" /></div>
+          </div>
+          <div class="inline-2">
+            <div><label>Temperature</label><input id="au-temp" type="number" value="0.7" step="0.1" min="0" max="2" /></div>
+            <div><label>Max Tokens</label><input id="au-toks" type="number" value="384" min="32" max="8192" /></div>
+          </div>
+          <button id="au-run" class="primary btn-block">Run 4-Axis Calibration Audit</button>
+        </div>
+        <div class="card">
+          <h2>Falsification &amp; Calibration Scorecard</h2>
+          <div id="au-out" class="muted">Select a compound and run the 4-axis falsification audit.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SEQUENCE -->
+    <section id="view-sequence" class="view">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Closed-Loop 2-Step Simulator</h2>
+          <label>Mode</label>
+          <select id="sq-mode">
+            <option value="pair">Simulate Pair (A -&gt; B &amp; Reverse B -&gt; A)</option>
+            <option value="beam">Beam Search Planner (Library)</option>
+          </select>
+          <div id="sq-pair-fields">
+            <label>Step-1 Primer (Drug A)</label>
+            <select id="sq-primer"></select>
+            <label>Step-2 Follow-up (Drug B)</label>
+            <select id="sq-followup"></select>
+          </div>
+          <div id="sq-beam-fields" style="display:none;">
+            <label>Beam Width</label>
+            <input id="sq-beam" type="number" value="3" min="1" max="6" />
+          </div>
+          <div class="inline-2">
+            <div><label>Temperature</label><input id="sq-temp" type="number" value="0.7" step="0.1" min="0" max="2" /></div>
+            <div><label>Max Tokens</label><input id="sq-toks" type="number" value="384" min="32" max="8192" /></div>
+          </div>
+          <button id="sq-run" class="primary btn-block">Run Closed-Loop Simulation</button>
+        </div>
+        <div class="card">
+          <h2>Sequential Regimens, Order Asymmetry &amp; Escape Routes</h2>
+          <div id="sq-out" class="muted">Simulate a 2-step sequence to inspect priming synergy, trajectories (s0 -&gt; s1 -&gt; s2), and compensatory escapes.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: PREDICT -->
+    <section id="view-predict" class="view">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Single Perturbation</h2>
+          <label>Library Preset</label>
+          <select id="pr-lib"></select>
+          <label>Drug / Cytokine Name</label>
+          <input id="pr-drug" value="Trametinib" />
+          <label>Perturbation Kind</label>
+          <select id="pr-kind">
+            <option value="small_molecule">small_molecule</option>
+            <option value="cytokine">cytokine</option>
+            <option value="gene_knockdown">gene_knockdown</option>
+            <option value="clinical_treatment">clinical_treatment</option>
+          </select>
+          <label>SMILES (for small molecules)</label>
+          <input id="pr-smiles" value="CC1=C2C(=C(N(C1=O)C)NC3=C(C=C(C=C3)I)F)C(=O)N(C(=O)N2C4=CC(=CC=C4)NC(=O)C)C5CC5" />
+          <label>Concentration</label>
+          <input id="pr-conc" value="0.5 uM" />
+          <label>Cell Preset</label>
+          <select id="pr-cell"></select>
+          <div class="inline-2">
+            <div><label>Temperature</label><input id="pr-temp" type="number" value="0.7" step="0.1" min="0" max="2" /></div>
+            <div><label>Max Tokens</label><input id="pr-toks" type="number" value="384" min="32" max="8192" /></div>
+          </div>
+          <button id="pr-run" class="primary btn-block">Run Virtual-Cell Prediction</button>
+        </div>
+        <div class="card">
+          <h2>Decoded Residual Shifts (Stage 1 + Stage 2)</h2>
+          <div id="pr-out" class="muted">Run a prediction to view top upregulated/downregulated genes and the raw +GENE/-GENE stream.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: HISTORY -->
+    <section id="view-history" class="view">
+      <div class="card">
+        <h2>Saved Workspace Artifacts &amp; daftar Provenance</h2>
+        <div id="hist-list" class="muted">Loading saved artifacts...</div>
+      </div>
+    </section>
+
+    <footer>
+      derman — Research Use Only (not for clinical diagnosis or patient treatment decisions). Zero-CDN air-gapped localhost UI.
+    </footer>
+  </main>
+
+  <script>
+    const state = { catalog: null };
+    const $ = (id) => document.getElementById(id);
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+    function parseCsv(s) {
+      return s.split(",").map((x) => x.trim().toUpperCase()).filter(Boolean);
+    }
+    function activateTab(name) {
+      document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+      document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + name));
+    }
+    document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => activateTab(b.dataset.tab)));
+
+    async function api(path, body) {
+      const opts = body === undefined
+        ? { method: "GET" }
+        : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+      const res = await fetch(path, opts);
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(txt || ("HTTP " + res.status));
+      }
+      return res.json();
+    }
+
+    function renderParetoSvg(results) {
+      const W = 680, H = 260, pad = { l: 54, r: 24, t: 18, b: 40 };
+      const xs = results.map((r) => r.bystander_toxicity);
+      const ys = results.map((r) => r.target_efficacy);
+      const maxX = Math.max(0.5, ...xs) * 1.15;
+      const minY = Math.min(-0.5, ...ys) - 0.3;
+      const maxY = Math.max(1.0, ...ys) + 0.35;
+      const sx = (x) => pad.l + (x / maxX) * (W - pad.l - pad.r);
+      const sy = (y) => H - pad.b - ((y - minY) / (maxY - minY)) * (H - pad.t - pad.b);
+
+      const paretoPts = results.filter((r) => r.is_pareto_optimal).sort((a, b) => a.bystander_toxicity - b.bystander_toxicity);
+      const poly = paretoPts.length >= 2
+        ? `<polyline fill="none" stroke="#34d399" stroke-width="2" stroke-dasharray="5,4" points="${paretoPts.map((p) => `${sx(p.bystander_toxicity).toFixed(1)},${sy(p.target_efficacy).toFixed(1)}`).join(" ")}" />`
+        : "";
+
+      const zeroY = sy(0);
+      const dots = results.map((r) => {
+        const cx = sx(r.bystander_toxicity).toFixed(1);
+        const cy = sy(r.target_efficacy).toFixed(1);
+        const fill = r.is_pareto_optimal ? "#34d399" : (r.bystander_toxicity > 1.0 ? "#f87171" : "#38bdf8");
+        return `<g>
+          <circle cx="${cx}" cy="${cy}" r="${r.is_pareto_optimal ? 7 : 5.5}" fill="${fill}" stroke="#0b1017" stroke-width="1.5" />
+          <text x="${Number(cx) + 9}" y="${Number(cy) + 4}" fill="#e6eef9" font-size="11" font-family="ui-monospace, monospace">${esc(r.perturbation_label.split(" ")[0])}</text>
+        </g>`;
+      }).join("");
+
+      return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
+        <line x1="${pad.l}" y1="${H - pad.b}" x2="${W - pad.r}" y2="${H - pad.b}" stroke="#334155" />
+        <line x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${H - pad.b}" stroke="#334155" />
+        <line x1="${pad.l}" y1="${zeroY.toFixed(1)}" x2="${W - pad.r}" y2="${zeroY.toFixed(1)}" stroke="#243247" stroke-dasharray="3,3" />
+        ${poly}${dots}
+        <text x="${(W + pad.l - pad.r) / 2}" y="${H - 8}" text-anchor="middle" fill="#8ea1bc" font-size="11">Healthy Bystander Collateral Shift (lower is safer -&gt;)</text>
+        <text x="14" y="${H / 2}" text-anchor="middle" fill="#8ea1bc" font-size="11" transform="rotate(-90 14 ${H / 2})">Target Efficacy</text>
+      </svg>`;
+    }
+
+    function renderScreen(rep) {
+      $("sc-meta").innerHTML = `<span class="badge b-blue">${esc(rep.screen_id)}</span> `
+        + `<span class="badge b-green">Pareto: ${esc(rep.pareto_candidate_ids.join(", "))}</span> `
+        + `<span class="muted">daftar: ${esc(rep.daftar_run_id || "—")} | ${esc(rep.backend_model)}</span>`;
+      $("sc-plot").innerHTML = renderParetoSvg(rep.results);
+      const rows = rep.results.map((r, i) => `<tr>
+        <td class="num">${i + 1}</td>
+        <td><strong>${esc(r.perturbation_label)}</strong><div class="muted">${esc(r.mechanism_class)}</div></td>
+        <td class="num" style="color:var(--green)">${r.target_efficacy >= 0 ? "+" : ""}${r.target_efficacy.toFixed(3)}</td>
+        <td class="num" style="color:var(--red)">${r.bystander_toxicity.toFixed(3)}</td>
+        <td class="num"><strong>${r.therapeutic_window_index >= 0 ? "+" : ""}${r.therapeutic_window_index.toFixed(3)}</strong></td>
+        <td class="num">${(r.target_rank_stability * 100).toFixed(0)}%</td>
+        <td>${r.is_pareto_optimal ? '<span class="badge b-green">PARETO</span>' : ""}</td>
+      </tr>`).join("");
+      $("sc-table").innerHTML = `<table><thead><tr>
+        <th class="num">#</th><th>Candidate</th><th class="num">Target Eff.</th><th class="num">Bystander</th><th class="num">TWI</th><th class="num">Stability</th><th>Frontier</th>
+      </tr></thead><tbody>${rows}</tbody></table>`;
+    }
+
+    function gaugeCard(label, score, detail) {
+      const pct = Math.max(0, Math.min(100, score * 100));
+      const color = pct >= 75 ? "var(--green)" : (pct >= 45 ? "var(--amber)" : "var(--red)");
+      return `<div class="gauge">
+        <div class="lbl">${esc(label)}</div>
+        <div class="val" style="color:${color}">${pct.toFixed(1)}%</div>
+        <div class="bar-bg"><div class="bar-fill" style="width:${pct.toFixed(1)}%; background:${color};"></div></div>
+        <div class="muted">${esc(detail)}</div>
+      </div>`;
+    }
+
+    function renderAudit(rep) {
+      const vc = rep.verdict === "HIGH_CONFIDENCE" ? "b-green" : (rep.verdict === "MODERATE_VERIFY" ? "b-amber" : "b-red");
+      const sa = rep.shortcut_ablation;
+      const ds = rep.dropout_sensitivity;
+      const rc = rep.regulon_consistency;
+      const ms = rep.mean_shift_gain;
+      const warns = rep.warnings.length
+        ? `<div class="warn-box"><strong>Falsification Warnings:</strong><ul>${rep.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></div>`
+        : `<div class="muted" style="color:var(--green); margin-top:8px;">No falsification warnings triggered.</div>`;
+
+      $("au-out").innerHTML = `
+        <div style="margin-bottom:12px;">
+          <span class="badge ${vc}">${esc(rep.verdict)}</span>
+          <span class="badge b-blue">Composite: ${(rep.composite_calibration_score * 100).toFixed(1)}%</span>
+          <span class="muted">${esc(rep.audit_id)} | daftar: ${esc(rep.daftar_run_id || "—")}</span>
+        </div>
+        <div class="gauges">
+          ${gaugeCard("1. Mean-Shift & DMSO", ms.score, `L2=${ms.baseline_residual_l2.toFixed(2)}, DMSO=${(ms.vehicle_overlap_jaccard * 100).toFixed(0)}%`)}
+          ${gaugeCard("2. SMILES vs Name", sa.score, `Risk=${sa.risk_level}, SMILES=${sa.smiles_only_retention != null ? (sa.smiles_only_retention * 100).toFixed(0) + "%" : "N/A"}`)}
+          ${gaugeCard("3. Dropout & Jitter", ds.score, `Drop=${(ds.dropout_stability * 100).toFixed(0)}%, Jitter=${(ds.rank_jitter_stability * 100).toFixed(0)}%`)}
+          ${gaugeCard("4. TF-Regulons", rc.score, `Edges=${rc.n_concordant_edges}/${rc.n_evaluated_edges}, Modules=${rc.n_evaluated_modules}`)}
+        </div>
+        ${warns}
+      `;
+    }
+
+    function sparklineSvg(vals) {
+      const W = 130, H = 36, pad = 4;
+      const mx = Math.max(4.5, ...vals, 0.5);
+      const pts = vals.map((v, i) => {
+        const x = pad + (i / 2) * (W - pad * 2);
+        const y = H - pad - (v / mx) * (H - pad * 2);
+        return [x.toFixed(1), y.toFixed(1)];
+      });
+      const color = vals[2] > vals[0] ? "#34d399" : (vals[2] < vals[0] ? "#f87171" : "#8ea1bc");
+      return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+        <polyline fill="none" stroke="${color}" stroke-width="2" points="${pts.map((p) => p.join(",")).join(" ")}" />
+        ${pts.map((p) => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${color}" />`).join("")}
+      </svg>`;
+    }
+
+    function renderSequence(rep) {
+      const top = rep.results[0];
+      const rows = rep.results.slice(0, 12).map((r, i) => {
+        const driftBadge = r.drift.extrapolation_risk === "LOW" ? "b-green" : (r.drift.extrapolation_risk === "MODERATE" ? "b-amber" : "b-red");
+        return `<tr>
+          <td class="num">${i + 1}</td>
+          <td><strong>${esc(r.primer_label)} &rarr; ${esc(r.followup_label)}</strong></td>
+          <td class="num" style="color:var(--green)">${r.cumulative_target_efficacy >= 0 ? "+" : ""}${r.cumulative_target_efficacy.toFixed(3)}</td>
+          <td class="num">${r.priming_synergy_gain >= 0 ? "+" : ""}${r.priming_synergy_gain.toFixed(3)}</td>
+          <td class="num" style="color:var(--red)">${r.cumulative_bystander_toxicity.toFixed(3)}</td>
+          <td class="num"><strong>${r.cumulative_twi >= 0 ? "+" : ""}${r.cumulative_twi.toFixed(3)}</strong></td>
+          <td class="num">${r.order_asymmetry_twi != null ? (r.order_asymmetry_twi >= 0 ? "+" : "") + r.order_asymmetry_twi.toFixed(3) : "—"}</td>
+          <td class="num">${r.n_unresolved_escapes}</td>
+          <td><span class="badge ${driftBadge}">${esc(r.drift.extrapolation_risk)}</span></td>
+        </tr>`;
+      }).join("");
+
+      const trajEntries = top ? Object.entries(top.target_trajectory_genes || {}).slice(0, 8) : [];
+      const sparks = trajEntries.map(([g, vals]) => `
+        <div class="spark-card">
+          <div class="mono"><strong>${esc(g)}</strong> <span class="muted">${vals.map((v) => v.toFixed(2)).join(" -> ")}</span></div>
+          ${sparklineSvg(vals)}
+        </div>`).join("");
+
+      const escHits = rep.results.slice(0, 6).flatMap((r) => r.escape_hits.map((h) =>
+        `<li><strong>${esc(r.primer_label)} &rarr; ${esc(r.followup_label)}</strong>: <code>${esc(h.gene)}</code> (${esc(h.pathway)}) step1=${h.lfc_after_step1.toFixed(2)}, cum=${h.lfc_after_step2.toFixed(2)} [${esc(h.status)}]</li>`
+      ));
+      const escBox = escHits.length ? `<div class="warn-box"><strong>Compensatory Escape Pathways:</strong><ul>${escHits.join("")}</ul></div>` : "";
+
+      $("sq-out").innerHTML = `
+        <div><span class="badge b-blue">${esc(rep.plan_id)}</span> <span class="muted">daftar: ${esc(rep.daftar_run_id || "—")} | Primers: ${esc(rep.selected_primer_ids.join(", "))}</span></div>
+        <table><thead><tr>
+          <th class="num">#</th><th>Sequence (A -&gt; B)</th><th class="num">Cum. Eff</th><th class="num">Synergy</th><th class="num">Byst.</th><th class="num">Cum. TWI</th><th class="num">Asym.</th><th class="num">Escapes</th><th>Drift</th>
+        </tr></thead><tbody>${rows}</tbody></table>
+        ${sparks ? `<h2 style="margin-top:14px;">Top Regimen State Trajectories (s0 -&gt; s1 -&gt; s2)</h2><div class="spark-grid">${sparks}</div>` : ""}
+        ${escBox}
+      `;
+    }
+
+    function renderPredict(pred) {
+      const combined = [...pred.top_upregulated.slice(0, 6), ...pred.top_downregulated.slice(0, 6)];
+      const maxAbs = Math.max(1.0, ...combined.map((g) => Math.abs(g.log2_fc)));
+      const mid = 220, scale = 160 / maxAbs;
+      const bars = combined.map((g, idx) => {
+        const y = 14 + idx * 24;
+        const w = Math.abs(g.log2_fc) * scale;
+        const x = g.log2_fc >= 0 ? mid : mid - w;
+        const col = g.log2_fc >= 0 ? "#34d399" : "#f87171";
+        return `<text x="${mid - 175}" y="${y + 13}" fill="#e6eef9" font-size="11" font-family="ui-monospace, monospace">${esc(g.gene)}</text>
+          <rect x="${x.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="16" rx="3" fill="${col}" />
+          <text x="${(g.log2_fc >= 0 ? mid + w + 6 : x - 42).toFixed(1)}" y="${y + 13}" fill="${col}" font-size="11" font-family="ui-monospace, monospace">${g.log2_fc >= 0 ? "+" : ""}${g.log2_fc.toFixed(2)}</text>`;
+      }).join("");
+      const H = Math.max(60, 24 + combined.length * 24);
+      $("pr-out").innerHTML = `
+        <div style="margin-bottom:10px;">
+          <span class="badge b-blue">${esc(pred.prediction_id)}</span>
+          <span class="badge b-green">${pred.n_residual_tokens} residual tokens</span>
+          <span class="muted">L2=${pred.residual_gain_l2.toFixed(3)} | daftar: ${esc(pred.daftar_run_id || "—")}</span>
+        </div>
+        <div class="svg-wrap"><svg viewBox="0 0 460 ${H}" width="100%" height="${H}">
+          <line x1="${mid}" y1="6" x2="${mid}" y2="${H - 6}" stroke="#334155" />
+          ${bars}
+        </svg></div>
+        <label style="margin-top:12px;">Raw Stage 1 +GENE / -GENE Stream</label>
+        <div class="mono" style="background:var(--bg); border:1px solid var(--border); padding:10px; border-radius:8px; word-break:break-word;">${esc(pred.raw_output_text)}</div>
+      `;
+    }
+
+    function renderHistory(artifacts) {
+      if (!artifacts.length) {
+        $("hist-list").innerHTML = `<div class="muted">No saved artifacts yet. Run a prediction, screen, audit, or sequence.</div>`;
+        return;
+      }
+      const rows = artifacts.map((a) => `<tr>
+        <td><span class="badge b-blue">${esc(a.kind)}</span></td>
+        <td class="mono"><a href="#" data-kind="${esc(a.kind)}" data-id="${esc(a.artifact_id)}" style="color:var(--accent); text-decoration:none;">${esc(a.artifact_id)}</a></td>
+        <td>${esc(a.label)}</td>
+        <td class="mono muted">${esc(a.daftar_run_id || "—")}</td>
+        <td class="mono muted">${esc((a.created_utc || "").slice(0, 19).replace("T", " "))}</td>
+      </tr>`).join("");
+      $("hist-list").innerHTML = `<table><thead><tr><th>Kind</th><th>Artifact ID</th><th>Summary</th><th>daftar</th><th>UTC</th></tr></thead><tbody>${rows}</tbody></table>`;
+      $("hist-list").querySelectorAll("a[data-id]").forEach((el) => {
+        el.addEventListener("click", async (ev) => {
+          ev.preventDefault();
+          const kind = el.dataset.kind, id = el.dataset.id;
+          const data = await api(`/api/artifacts/${kind}/${id}`);
+          if (kind === "screens") { renderScreen(data); activateTab("screen"); }
+          else if (kind === "audits") { renderAudit(data); activateTab("audit"); }
+          else if (kind === "sequences") { renderSequence(data); activateTab("sequence"); }
+          else if (kind === "predictions") { renderPredict(data); activateTab("predict"); }
+        });
+      });
+    }
+
+    async function refreshCatalog() {
+      const [h, cat] = await Promise.all([api("/api/health"), api("/api/catalog")]);
+      state.catalog = cat;
+      $("hdr-backend").textContent = h.backend_model;
+      $("hdr-decoder").textContent = h.decoder.mode;
+      $("hdr-artifacts").textContent = String(cat.artifacts.length);
+      $("ask-ollama").checked = Boolean(h.router_default_ollama);
+
+      const presetOpts = cat.presets.map((p) => `<option value="${esc(p.key)}">${esc(p.cell_type)} (${esc(p.role)})</option>`).join("");
+      ["sc-target", "sc-bystander", "au-cell", "pr-cell"].forEach((id) => {
+        if (!$(id).options.length) $(id).innerHTML = presetOpts;
+      });
+      $("sc-bystander").value = "healthy_bystander_epithelium";
+
+      const libOpts = cat.library.map((c) => `<option value="${esc(c.name)}">${esc(c.label)} — ${esc(c.mechanism_class)}</option>`).join("");
+      ["au-lib", "pr-lib", "sq-primer", "sq-followup"].forEach((id) => {
+        if (!$(id).options.length) $(id).innerHTML = libOpts;
+      });
+      if ($("sq-followup").options.length > 4) $("sq-followup").value = "IFNG";
+      renderHistory(cat.artifacts);
+    }
+
+    function bindLibrarySync(selectId, drugId, smilesId, kindId, concId) {
+      $(selectId).addEventListener("change", () => {
+        const item = (state.catalog?.library || []).find((c) => c.name === $(selectId).value);
+        if (!item) return;
+        $(drugId).value = item.name;
+        $(smilesId).value = item.smiles || "";
+        if (kindId) $(kindId).value = item.kind;
+        if (concId) $(concId).value = item.concentration || "";
+      });
+    }
+    bindLibrarySync("au-lib", "au-drug", "au-smiles");
+    bindLibrarySync("pr-lib", "pr-drug", "pr-smiles", "pr-kind", "pr-conc");
+
+    $("sq-mode").addEventListener("change", () => {
+      const isPair = $("sq-mode").value === "pair";
+      $("sq-pair-fields").style.display = isPair ? "block" : "none";
+      $("sq-beam-fields").style.display = isPair ? "none" : "block";
+    });
+
+    async function withBusy(btn, fn) {
+      btn.disabled = true;
+      try { await fn(); await refreshCatalog(); }
+      catch (err) { alert("Error: " + err.message); }
+      finally { btn.disabled = false; }
+    }
+
+    $("sc-run").addEventListener("click", () => withBusy($("sc-run"), async () => {
+      const rep = await api("/api/screen", {
+        target_preset: $("sc-target").value,
+        bystander_preset: $("sc-bystander").value,
+        target_up: parseCsv($("sc-up").value),
+        target_down: parseCsv($("sc-down").value),
+        bystander_avoid_up: parseCsv($("sc-bup").value),
+        bystander_avoid_down: parseCsv($("sc-bdown").value),
+        penalty_weight: Number($("sc-lam").value),
+        replicates: Number($("sc-reps").value),
+        temperature: Number($("sc-temp").value),
+        max_new_tokens: Number($("sc-toks").value),
+      });
+      renderScreen(rep);
+    }));
+
+    $("au-run").addEventListener("click", () => withBusy($("au-run"), async () => {
+      const rep = await api("/api/audit", {
+        drug: $("au-drug").value,
+        smiles: $("au-smiles").value || null,
+        preset: $("au-cell").value,
+        dropout_rate: Number($("au-drop").value),
+        dropout_probes: Number($("au-probes").value),
+        temperature: Number($("au-temp").value),
+        max_new_tokens: Number($("au-toks").value),
+      });
+      renderAudit(rep);
+    }));
+
+    $("sq-run").addEventListener("click", () => withBusy($("sq-run"), async () => {
+      const rep = await api("/api/sequence", {
+        mode: $("sq-mode").value,
+        primer: $("sq-primer").value,
+        followup: $("sq-followup").value,
+        beam_width: Number($("sq-beam").value),
+        temperature: Number($("sq-temp").value),
+        max_new_tokens: Number($("sq-toks").value),
+      });
+      renderSequence(rep);
+    }));
+
+    $("pr-run").addEventListener("click", () => withBusy($("pr-run"), async () => {
+      const pred = await api("/api/predict", {
+        drug: $("pr-drug").value,
+        kind: $("pr-kind").value,
+        smiles: $("pr-smiles").value || null,
+        concentration: $("pr-conc").value || null,
+        preset: $("pr-cell").value,
+        temperature: Number($("pr-temp").value),
+        max_new_tokens: Number($("pr-toks").value),
+      });
+      renderPredict(pred);
+    }));
+
+    async function runAsk(queryText) {
+      const q = (queryText || $("ask-input").value).trim();
+      if (!q) return;
+      $("ask-input").value = q;
+      await withBusy($("ask-btn"), async () => {
+        const res = await api("/api/ask", { query: q, use_ollama_router: $("ask-ollama").checked });
+        const note = $("router-note");
+        note.style.display = "block";
+        note.innerHTML = `<strong>Router (${esc(res.decision.router_backend)}):</strong> ${esc(res.decision.explanation)}<br/>`
+          + `<strong>Result:</strong> ${esc(res.summary)} <span class="mono muted">[${esc(res.artifact_id)} | daftar: ${esc(res.daftar_run_id || "—")}]</span>`;
+        if (res.artifact_type === "screen") { renderScreen(res.result); activateTab("screen"); }
+        else if (res.artifact_type === "audit") { renderAudit(res.result); activateTab("audit"); }
+        else if (res.artifact_type === "sequence") { renderSequence(res.result); activateTab("sequence"); }
+        else if (res.artifact_type === "prediction") { renderPredict(res.result); activateTab("predict"); }
+      });
+    }
+    $("ask-btn").addEventListener("click", () => runAsk());
+    $("ask-input").addEventListener("keydown", (e) => { if (e.key === "Enter") runAsk(); });
+    document.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => runAsk(c.dataset.q)));
+
+    refreshCatalog();
+  </script>
+</body>
+</html>
